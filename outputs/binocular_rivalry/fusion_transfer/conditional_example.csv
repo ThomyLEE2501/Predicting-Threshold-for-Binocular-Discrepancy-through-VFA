@@ -1,0 +1,13 @@
+assumed_square_px,target,model,predicted_px
+6.0,circle,rff,4.778153654549063
+6.0,circle,direct,4.740495302865664
+6.0,circle,peak,6.0
+6.0,circle,rms,4.899951171631714
+6.0,octagon,rff,4.230170978175456
+6.0,octagon,direct,4.190103221098961
+6.0,octagon,peak,6.0
+6.0,octagon,rms,4.6293700620304
+6.0,cross,rff,4.301844582803046
+6.0,cross,direct,4.336056162370493
+6.0,cross,peak,6.0
+6.0,cross,rms,5.270563283624775

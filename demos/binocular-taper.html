@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Binocular taper · Two views and their corner average</title>
+  <style>
+    :root {--font-size-base: 1rem; --foreground: #182d3c; --viz-series-1: #126a9a}
+    body {max-width: 52rem; margin: 4vh auto; padding: 0 1rem; font: 1rem/1.5 system-ui,sans-serif}
+    h3 {font-size: clamp(1.3rem,4vw,1.85rem); margin: 0}
+    .text-muted {color: #4d6474}
+    .text-small {font-size: .9rem}
+    .tabular-nums {font-variant-numeric: tabular-nums}
+    .viz-controls {display:grid; gap: 1rem; margin-top: 1rem}
+    .form-range {width: 100%; margin: .6rem 0; accent-color:var(--viz-series-1)}
+    .sr-only {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  </style>
+</head>
+<body>
+<div id="two-eyes-taper">
+  <style>
+    #two-eyes-taper {display:grid; gap:var(--font-size-base); color:var(--foreground)}
+    #two-eyes-taper .bt-note {margin-top:calc(.25 * var(--font-size-base))}
+    #two-eyes-taper .bt-views {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:calc(.55 * var(--font-size-base))}
+    #two-eyes-taper .bt-pane {min-width:0; text-align:center; display:grid; gap:calc(.25 * var(--font-size-base)); align-content:start}
+    #two-eyes-taper .bt-view {display:block; width:100%; min-width:0; aspect-ratio:1.12; overflow:visible}
+    #two-eyes-taper .bt-pane .bt-shape {color:var(--viz-series-1)}
+    #two-eyes-taper .bt-pane:last-child .bt-shape {color:var(--foreground)}
+    #two-eyes-taper .bt-ref {color:color-mix(in srgb,var(--foreground) 28%,transparent)}
+    #two-eyes-taper .bt-shape {fill:currentColor; fill-opacity:.07; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round}
+    #two-eyes-taper .bt-label {font-weight:500}
+    #two-eyes-taper .bt-heights {display:flex; justify-content:space-between; padding-inline:8%; gap:2px}
+    #two-eyes-taper .bt-input {display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:calc(.35 * var(--font-size-base))}
+  </style>
+  <div class="bt-title">
+    <h3>Two views and their corner average</h3>
+    <div class="bt-note text-small text-muted">Width 100 · Mean side height 100</div>
+  </div>
+  <div class="bt-views"></div>
+  <div class="viz-controls">
+    <label class="form-label" for="bt-opp">
+      <span class="bt-input"><span>Opposite taper</span><output id="bt-ov" class="tabular-nums" for="bt-opp">10.0%</output></span>
+      <input class="form-range" id="bt-opp" type="range" min="0" max="20" step="0.1" value="10">
+    </label>
+    <label class="form-label" for="bt-same">
+      <span class="bt-input"><span>Shared taper</span><output id="bt-sv" class="tabular-nums" for="bt-same">0.0%</output></span>
+      <input class="form-range" id="bt-same" type="range" min="0" max="20" step="0.1" value="0">
+    </label>
+  </div>
+  <div class="sr-only" aria-live="polite" id="bt-summary"></div>
+  <script>
+    (() => {
+      const root = document.getElementById("two-eyes-taper");
+      const find = sel => root.querySelector(sel);
+      const opposite = find("#bt-opp"), shared = find("#bt-same");
+      const ns = "http://www.w3.org/2000/svg";
+      function element(tag, cls, parent, text) {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text) node.textContent = text;
+        parent.appendChild(node);
+        return node;
+      }
+      function vector(tag, parent, attrs) {
+        const node = document.createElementNS(ns,tag);
+        for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+        parent.appendChild(node);
+        return node;
+      }
+      const views = ["Left eye", "Right eye", "Mean"].map(name => {
+        const panel = element("div","bt-pane",find(".bt-views"));
+        element("span","bt-label", panel, name);
+        const svg = vector("svg",panel,{class:"bt-view",role:"img"});
+        const ref = vector("rect",svg,{class:"bt-ref",fill:"none",stroke:"currentColor","stroke-width":"1"});
+        const outline = vector("polygon",svg,{class:"bt-shape"});
+        const heights = element("div","bt-heights tabular-nums text-small",panel);
+        const left = element("span","",heights), right = element("span","",heights);
+        return {svg,ref,outline,left,right,name};
+      });
+      const display = x => String(Number(x.toFixed(2)));
+      function draw(view,difference) {
+        const a = 100+difference/2, b = 100-difference/2;
+        const bounds = view.svg.getBoundingClientRect();
+        const w = bounds.width || 200, h = bounds.height || w/1.12;
+        const size = Math.min(w*.8,h*.78);
+        const x0 = (w-size)/2, x1 = (w+size)/2;
+        const y = m => h/2 + m*size/200;
+        view.svg.setAttribute("viewBox",[0,0,w,h].join(" "));
+        const coords = [[x0,y(-a)],[x1,y(-b)],[x1,y(b)],[x0,y(a)]];
+        view.outline.setAttribute("points",coords.map(p=>p.join(",")).join(" "));
+        for (const [k,v] of Object.entries({x:x0,y:y(-100),width:size,height:size})) view.ref.setAttribute(k,v);
+        view.left.textContent = display(a);
+        view.right.textContent = display(b);
+        const desc = view.name + ", left height " + display(a) + ", right height " + display(b);
+        view.svg.setAttribute("aria-label",desc);
+        return desc;
+      }
+      function update(){
+        const d = Number(opposite.value), c = Number(shared.value);
+        find("#bt-ov").textContent = d.toFixed(1)+"%";
+        find("#bt-sv").textContent = c.toFixed(1)+"%";
+        const diff = [c+d,c-d,c];
+        find("#bt-summary").textContent = views.map((v,i)=>draw(v,diff[i])).join(". ");
+      }
+      function restore(state){
+        const data = state?.modelContent;
+        const valid = (n,def) => Number.isFinite(n) && n>=0 && n<=20 ? n : def;
+        opposite.value = valid(data?.oppositePercent,10);
+        shared.value = valid(data?.sharedPercent,0);
+        update();
+      }
+      function save(){
+        if (window.openai?.setWidgetState) {
+          const modelContent = {oppositePercent:Number(opposite.value),sharedPercent:Number(shared.value)};
+          window.openai.setWidgetState({modelContent,privateContent:null}).catch(()=>{});
+        }
+      }
+      for(const knob of [opposite,shared]){
+        knob.addEventListener("input",update);
+        knob.addEventListener("change",save);
+      }
+      window.addEventListener("openai:set_globals",e=>{
+        const env=e.detail?.globals;
+        if (env && "widgetState" in env) restore(env.widgetState);
+      });
+      restore(window.openai?.widgetState);
+      new ResizeObserver(update).observe(views[0].svg);
+    })();
+  </script>
+</div>
+</body>
+</html>
